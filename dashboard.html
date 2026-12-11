@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Visitor Dashboard — Gautam Waghela</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+:root{
+  --paper:#fcfcfb; --white:#fff; --ink:#101216; --muted:#5d626c; --faint:#8a8f98;
+  --line:#e4e7ec; --blue:#1d6ff2; --blue-soft:#eaf2fe; --ok:#0f766e; --ok-soft:#e6f6f4;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Bricolage Grotesque",-apple-system,sans-serif;background:var(--paper);color:var(--ink);line-height:1.5;-webkit-font-smoothing:antialiased}
+.wrap{width:min(1220px,100% - 36px);margin-inline:auto;padding:28px 0 64px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding-bottom:20px;border-bottom:1px solid var(--line)}
+.eyebrow{font-family:"IBM Plex Mono",monospace;font-size:11.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--blue)}
+h1{font-size:clamp(26px,4vw,38px);font-weight:800;letter-spacing:-.03em;margin-top:4px}
+.actions{display:flex;gap:10px;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:999px;border:1px solid var(--line);background:var(--white);color:var(--ink);font:inherit;font-weight:700;font-size:14px;text-decoration:none;cursor:pointer;transition:transform .2s,box-shadow .2s}
+.btn:hover{transform:translateY(-1px);box-shadow:0 8px 20px rgba(16,18,22,.07)}
+.btn-primary{background:var(--ink);border-color:var(--ink);color:#fff}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:24px 0}
+@media(max-width:680px){.cards{grid-template-columns:1fr}}
+.card{background:var(--white);border:1px solid var(--line);border-radius:18px;padding:18px 20px}
+.card-label{font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--muted)}
+.card-val{font-size:32px;font-weight:800;letter-spacing:-.03em;margin-top:4px}
+.table-wrap{background:var(--white);border:1px solid var(--line);border-radius:18px;overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:960px}
+th{text-align:left;padding:13px 14px;font-family:"IBM Plex Mono",monospace;font-size:11.5px;font-weight:600;color:var(--muted);border-bottom:1px solid var(--line);background:#fafafb;white-space:nowrap}
+td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#fafbfd}
+.mono{font-family:"IBM Plex Mono",monospace;font-size:12.5px}
+.badge{display:inline-block;padding:3px 9px;border-radius:999px;font-family:"IBM Plex Mono",monospace;font-size:11.5px;font-weight:600;background:var(--blue-soft);color:var(--blue)}
+.badge.click{background:var(--ok-soft);color:var(--ok)}
+.coords{color:var(--blue);text-decoration:none;font-family:"IBM Plex Mono",monospace;font-size:12px}
+.coords:hover{text-decoration:underline}
+.muted{color:var(--faint)}
+.status{padding:36px 20px;text-align:center;color:var(--muted);font-family:"IBM Plex Mono",monospace;font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <p class="eyebrow">Portfolio Analytics</p>
+      <h1>Visitor Information Dashboard</h1>
+    </div>
+    <div class="actions">
+      <a class="btn" href="/">← Portfolio</a>
+      <button class="btn btn-primary" id="refreshBtn" type="button">Refresh</button>
+    </div>
+  </header>
+
+  <section class="cards" aria-label="Summary">
+    <div class="card">
+      <div class="card-label">Total Page Views</div>
+      <div class="card-val" id="statViews">—</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Social Link Clicks</div>
+      <div class="card-val" id="statClicks">—</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Countries</div>
+      <div class="card-val" id="statCountries">—</div>
+    </div>
+  </section>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Visit Timestamp</th>
+          <th>Event</th>
+          <th>City</th>
+          <th>State / Region</th>
+          <th>Country</th>
+          <th>Approx. Coordinates</th>
+          <th>Postal Code</th>
+          <th>Browser</th>
+          <th>Device</th>
+          <th>Operating System</th>
+        </tr>
+      </thead>
+      <tbody id="rows">
+        <tr><td colspan="10" class="status">Loading visitor data…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+(function(){
+  var rowsEl = document.getElementById("rows");
+  var statViews = document.getElementById("statViews");
+  var statClicks = document.getElementById("statClicks");
+  var statCountries = document.getElementById("statCountries");
+  var refreshBtn = document.getElementById("refreshBtn");
+
+  function esc(val){
+    if(val === null || val === undefined || val === "") return '<span class="muted">—</span>';
+    return String(val)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function formatTime(iso){
+    if(!iso) return '<span class="muted">—</span>';
+    var d = new Date(iso);
+    if(isNaN(d.getTime())) return esc(iso);
+    return d.toLocaleString(undefined, {
+      day: "numeric",
+      month: "short",
+      hour: "numeric",
+      minute: "2-digit"
+    });
+  }
+
+  function formatCoords(meta){
+    if(!meta || !meta.latitude || !meta.longitude) return '<span class="muted">—</span>';
+    var lat = Number(meta.latitude).toFixed(4);
+    var lon = Number(meta.longitude).toFixed(4);
+    var url = "https://www.google.com/maps?q=" + encodeURIComponent(meta.latitude + "," + meta.longitude);
+    return '<a class="coords" href="' + url + '" target="_blank" rel="noopener">' + lat + ", " + lon + "</a>";
+  }
+
+  function formatEvent(ev){
+    var m = ev.metadata || {};
+    if(ev.event_type === "social_click"){
+      var label = m.target ? "click: " + m.target : "social_click";
+      return '<span class="badge click">' + esc(label) + "</span>";
+    }
+    return '<span class="badge">' + esc(ev.event_type || "pageview") + "</span>";
+  }
+
+  function load(){
+    refreshBtn.disabled = true;
+    refreshBtn.textContent = "Loading…";
+    fetch("/api/analytics?limit=100", { cache: "no-store" })
+      .then(function(res){
+        if(!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      })
+      .then(function(data){
+        var s = data.summary || {};
+        statViews.textContent = s.pageviews ?? 0;
+        statClicks.textContent = s.social_clicks ?? 0;
+        statCountries.textContent = s.countries ?? 0;
+
+        var events = data.events || [];
+        if(!events.length){
+          rowsEl.innerHTML = '<tr><td colspan="10" class="status">No visits recorded yet.</td></tr>';
+          return;
+        }
+
+        rowsEl.innerHTML = events.map(function(ev){
+          var m = ev.metadata || {};
+          return "<tr>" +
+            '<td class="mono">' + formatTime(ev.created_at) + "</td>" +
+            "<td>" + formatEvent(ev) + "</td>" +
+            "<td>" + esc(m.city) + "</td>" +
+            "<td>" + esc(m.region) + "</td>" +
+            '<td class="mono">' + esc(ev.country) + "</td>" +
+            "<td>" + formatCoords(m) + "</td>" +
+            '<td class="mono">' + esc(m.postalCode) + "</td>" +
+            "<td>" + esc(m.browser) + "</td>" +
+            "<td>" + esc(m.device) + "</td>" +
+            "<td>" + esc(m.os) + "</td>" +
+          "</tr>";
+        }).join("");
+      })
+      .catch(function(err){
+        rowsEl.innerHTML = '<tr><td colspan="10" class="status">Failed to load analytics: ' + esc(err.message) + "</td></tr>";
+      })
+      .finally(function(){
+        refreshBtn.disabled = false;
+        refreshBtn.textContent = "Refresh";
+      });
+  }
+
+  refreshBtn.addEventListener("click", load);
+  load();
+})();
+</script>
+</body>
+</html>
