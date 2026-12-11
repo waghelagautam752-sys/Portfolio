@@ -8,6 +8,16 @@ function cleanStr(val, fallback = null, maxLen = MAX_STR) {
   return trimmed ? trimmed.slice(0, maxLen) : fallback;
 }
 
+function decodeHeader(val, maxLen = 128) {
+  const raw = cleanStr(val, null, maxLen * 3);
+  if (!raw) return null;
+  try {
+    return cleanStr(decodeURIComponent(raw), null, maxLen);
+  } catch {
+    return cleanStr(raw, null, maxLen);
+  }
+}
+
 function parseBody(body) {
   if (!body) return {};
   if (typeof body === "object") return body;
@@ -42,11 +52,20 @@ module.exports = async function handler(req, res) {
     const path = cleanStr(body.path, "/");
     const referrer = cleanStr(body.referrer || req.headers.referer, null);
     const country = cleanStr(req.headers["x-vercel-ip-country"], null, 16);
+    const city = decodeHeader(req.headers["x-vercel-ip-city"], 128);
+    const region = cleanStr(req.headers["x-vercel-ip-country-region"], null, 32);
+    const timezone = cleanStr(req.headers["x-vercel-ip-timezone"], null, 64);
     const userAgent = cleanStr(req.headers["user-agent"], null);
-    const metadata =
+    const baseMetadata =
       body.metadata && typeof body.metadata === "object" && !Array.isArray(body.metadata)
         ? body.metadata
         : {};
+    const metadata = {
+      ...baseMetadata,
+      ...(city ? { city } : {}),
+      ...(region ? { region } : {}),
+      ...(timezone ? { timezone } : {}),
+    };
 
     const sql = neon(databaseUrl);
     await sql`
