@@ -927,6 +927,42 @@ if(document.readyState === "loading"){
     })();
   }
 })();
+
+/* ---------- Neon analytics tracking ---------- */
+(function(){
+  function sendEvent(eventType, metadata){
+    try {
+      var payload = JSON.stringify({
+        eventType: eventType,
+        path: location.pathname || "/",
+        referrer: document.referrer || null,
+        metadata: metadata || {}
+      });
+      if(navigator.sendBeacon){
+        var blob = new Blob([payload], { type: "application/json" });
+        if(navigator.sendBeacon("/api/track", blob)) return;
+      }
+      fetch("/api/track", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: payload,
+        keepalive: true
+      }).catch(function(){});
+    } catch(_){}
+  }
+
+  sendEvent("pageview", {
+    viewport: window.innerWidth + "x" + window.innerHeight
+  });
+
+  document.querySelectorAll(".socials a.social").forEach(function(link){
+    link.addEventListener("click", function(){
+      sendEvent("social_click", {
+        target: link.getAttribute("data-pop-name") || link.textContent.trim()
+      });
+    });
+  });
+})();
 </script>
 </body>
 </html>
